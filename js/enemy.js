@@ -186,6 +186,9 @@ const EnemySpawner = {
             alive: true,
             lastAttack: 0,
             attackInterval: 1 / config.attackSpeed,
+            // v2.32.0 定身/减速计时器（游戏主循环读取 stunTimer / slowTimer）
+            stunTimer: 0,
+            slowTimer: 0,
             // v2.4.0 显示文字
             displayText: config.displayText || config.name.charAt(0),
             // 特殊效果
@@ -291,6 +294,9 @@ const EnemySpawner = {
             alive: true,
             lastAttack: 0,
             attackInterval: 1 / bossConfig.attackSpeed,
+            // v2.32.0 定身/减速计时器
+            stunTimer: 0,
+            slowTimer: 0,
             // v2.4.0
             displayText: 'BOSS',
             isBoss: true,

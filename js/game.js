@@ -527,6 +527,10 @@ function usePlayerSkill(player, skillName) {
         if (skillEffects.cooldown) {
             cooldownTime += skillEffects.cooldown;
         }
+        // v2.32.0 技能攻速加成（冰雪加身/复活祝福）：攻速提升按比例缩短冷却
+        if (skillEffects.attackSpeed && skillEffects.attackSpeed > 1) {
+            cooldownTime = cooldownTime / skillEffects.attackSpeed;
+        }
     }
     player.skillCooldowns[skillName] = cooldownTime;
     
@@ -1161,6 +1165,10 @@ function createPlayer(characterName) {
         lastAttack: 0,
         alive: true,
         shield: 0,
+        // v2.32.0 护盾到期时间（护体神光：持续3秒）
+        shieldEndTime: 0,
+        // v2.32.0 护体神光单独授予的护盾量（到期时只扣这一部分）
+        selfShieldAmount: 0,
         // v2.32.0 护盾破碎回调（用于触发减速效果）
         onShieldBroken: null,
         // v2.23.1 肉鸽卡牌效果
@@ -1238,258 +1246,19 @@ function applyCardEffects() {
         // v2.24.0 先清空现有效果，避免累加
         player.cardEffects = {};
         
+        // v2.32.0 统一走 CardEffectMgr，与 applySingleCardEffect() 完全同一条路径
+        // （原实现在此处另写一份 switch，并额外有一段引用越界变量 player 的代码，
+        //  一旦玩家持有卡牌就会抛 ReferenceError，导致战斗无法开始）
         game.playerCards.forEach(cardName => {
-            const cardData = CARD_DATA[cardName];
-            if (!cardData) return;
-            
-            // 根据卡牌效果类型应用属性修改
-            const effect = cardData.effect;
-            const value = cardData.value;
-            const skillName = cardData.skill;  // 效果只对指定技能生效
-            
-            // 跳过 equipSkill（装备技能不是增幅效果）
-            if (effect === 'equipSkill') return;
-            
-            // 初始化该技能的效果对象
-            if (!player.cardEffects[skillName]) {
-                player.cardEffects[skillName] = {
-                    damageBonus: 0,
-                    attackSpeed: 1,
-                    moveSpeed: 0,
-                    critRate: 0,
-                    critDamage: 0,
-                    damageReduction: 0,
-                    healBonus: 0,
-                    shieldBonus: 0,
-                    projectileCount: 0,
-                    spread: 0,
-                    stun: 0,
-                    pierce: 0,
-                    range: 0,
-                    duration: 0,
-                    fanAngle: 0,       // v2.32.0 扇形角度（风雪冰天）
-                    knockback: 0,      // v2.32.0 击退距离（阴阳逆转）
-                    shield: 0,        // v2.32.0 护盾（阴阳逆转护体神光）
-                    hot: 0,           // v2.32.0 持续治疗
-                    reflect: 0,        // v2.32.0 反射护盾
-                    slowOnBreak: 0,    // v2.32.0 护盾破碎减速
-                    slowDuration: 0   // v2.32.0 减速持续时间
-                };
-            }
-            
-            const skillEffects = player.cardEffects[skillName];
-            
-            switch (effect) {
-                case 'damage':
-                    // 伤害加成 - 只对指定技能
-                    skillEffects.damageBonus += value;
-                    break;
-                case 'attackSpeed':
-                    // 攻速加成 - 只对指定技能
-                    skillEffects.attackSpeed *= (1 + value);
-                    break;
-                case 'moveSpeed':
-                    // 移动速度加成 - 全局（不是技能相关）
-                    player.moveSpeed = (player.moveSpeed || 150) + value;
-                    break;
-                case 'critRate':
-                    // 暴击率加成 - 只对指定技能
-                    skillEffects.critRate += value;
-                    break;
-                case 'critDamage':
-                    // 暴击伤害加成 - 只对指定技能
-                    skillEffects.critDamage += value;
-                    break;
-                case 'damageReduction':
-                    // 伤害减免 - 全局
-                    player.damageReduction = (player.damageReduction || 0) + value;
-                    break;
-                case 'heal':
-                    // 治疗效果加成 - 只对指定技能
-                    skillEffects.healBonus += value;
-                    break;
-                case 'shield':
-                    // 护盾加成 - 只对指定技能
-                    skillEffects.shieldBonus += value;
-                    break;
-                case 'projectileCount':
-                    // 投射物数量加成 - 只对指定技能
-                    skillEffects.projectileCount += value;
-                    break;
-                case 'spread':
-                    // 散射加成 - 只对指定技能
-                    skillEffects.spread += value;
-                    break;
-                case 'stun':
-                    // 定身效果 - 只对指定技能
-                    skillEffects.stun += value;
-                    break;
-                case 'pierce':
-                    // 穿透加成 - 只对指定技能
-                    skillEffects.pierce += value;
-                    break;
-                case 'range':
-                    // 范围加成 - 只对指定技能
-                    skillEffects.range += value;
-                    break;
-                case 'duration':
-                    // 持续时间加成 - 只对指定技能
-                    skillEffects.duration += value;
-                    break;
-                case 'hot':
-                    // v2.32.0 持续治疗 - 只对指定技能
-                    skillEffects.hot += value;
-                    break;
-                case 'reflect':
-                    // v2.32.0 反射护盾 - 只对指定技能
-                    skillEffects.reflect += value;
-                    break;
-                case 'slowOnBreak':
-                    // v2.32.0 护盾破碎减速 - 只对指定技能
-                    skillEffects.slowOnBreak += value;
-                    break;
-                // 其他效果可以继续扩展
-            }
+            CardEffectMgr.applyToPlayer(player, cardName);
         });
-    });
-    
-    // v2.32.0 应用卡牌的额外属性（如 slowDuration）
-    game.playerCards.forEach(cardName => {
-        const cardData = CARD_DATA[cardName];
-        if (!cardData) return;
-        
-        const skillName = cardData.skill;
-        if (!player.cardEffects[skillName]) return;
-        
-        // v2.32.0 处理 slow 的持续时间（从卡牌数据中读取）
-        if (cardData.effect === 'slow' && cardData.duration) {
-            player.cardEffects[skillName].slowDuration = cardData.duration;
-        }
     });
 }
 
 // 应用单张卡牌效果到玩家（战斗中选择卡牌时立即应用）
 function applySingleCardEffect(player, cardName) {
-    const cardData = CARD_DATA[cardName];
-    if (!cardData) return;
-    
-    const effect = cardData.effect;
-    const value = cardData.value;
-    const skillName = cardData.skill;
-    
-    // 跳过 equipSkill（装备技能不是增幅效果）
-    if (effect === 'equipSkill') return;
-    
-    // 初始化技能效果存储
-    if (!player.cardEffects) player.cardEffects = {};
-    if (!player.cardEffects[skillName]) {
-        player.cardEffects[skillName] = {
-            damageBonus: 0,
-            attackSpeed: 1,
-            moveSpeed: 0,
-            critRate: 0,
-            critDamage: 0,
-            damageReduction: 0,
-            healBonus: 0,
-            shieldBonus: 0,
-            projectileCount: 0,
-            spread: 0,
-            stun: 0,
-            pierce: 0,
-            range: 0,
-            duration: 0,
-            fanAngle: 0,       // v2.32.0 扇形角度（风雪冰天）
-            knockback: 0,      // v2.32.0 击退距离（阴阳逆转）
-            shield: 0,        // v2.32.0 护盾（阴阳逆转护体神光）
-            hot: 0,           // v2.32.0 持续治疗
-            reflect: 0,        // v2.32.0 反射护盾
-            slowOnBreak: 0,    // v2.32.0 护盾破碎减速
-            slowDuration: 0   // v2.32.0 减速持续时间
-        };
-    }
-    
-    const skillEffects = player.cardEffects[skillName];
-    
-    switch (effect) {
-        case 'damage':
-            skillEffects.damageBonus += value;
-            break;
-        case 'attackSpeed':
-            skillEffects.attackSpeed *= (1 + value);
-            break;
-        case 'moveSpeed':
-            player.moveSpeed = (player.moveSpeed || 150) + value;
-            break;
-        case 'critRate':
-            skillEffects.critRate += value;
-            break;
-        case 'critDamage':
-            skillEffects.critDamage += value;
-            break;
-        case 'damageReduction':
-            player.damageReduction = (player.damageReduction || 0) + value;
-            break;
-        case 'heal':
-            skillEffects.healBonus += value;
-            break;
-        case 'shield':
-            skillEffects.shieldBonus += value;
-            break;
-        case 'projectileCount':
-            skillEffects.projectileCount += value;
-            break;
-        case 'spread':
-            skillEffects.spread += value;
-            break;
-        case 'stun':
-            skillEffects.stun += value;
-            break;
-        case 'pierce':
-            skillEffects.pierce += value;
-            break;
-        case 'range':
-            skillEffects.range += value;
-            break;
-        case 'duration':
-            skillEffects.duration += value;
-            break;
-        case 'hot':
-            // v2.32.0 持续治疗
-            skillEffects.hot += value;
-            break;
-        case 'reflect':
-            // v2.32.0 反射护盾
-            skillEffects.reflect += value;
-            break;
-        case 'slowOnBreak':
-            // v2.32.0 护盾破碎减速
-            skillEffects.slowOnBreak += value;
-            break;
-        case 'fanAngle':
-            // v2.32.0 扇形角度（风雪冰天）
-            skillEffects.fanAngle += value;
-            break;
-        case 'knockback':
-            // v2.32.0 击退距离（阴阳逆转）
-            skillEffects.knockback += value;
-            break;
-        case 'shield':
-            // v2.32.0 护盾（阴阳逆转护体神光）
-            skillEffects.shield += value;
-            break;
-        case 'cooldown':
-            // v2.32.0 大招冷却（阴阳逆转）
-            skillEffects.cooldown += value;
-            break;
-    }
-    
-    // v2.32.0 处理 slow 的持续时间（从卡牌数据中读取）
-    if (cardData.effect === 'slow' && cardData.duration) {
-        if (!player.cardEffects[skillName]) {
-            player.cardEffects[skillName] = {};
-        }
-        player.cardEffects[skillName].slowDuration = cardData.duration;
-    }
+    // v2.32.0 统一走 CardEffectMgr，与 applyCardEffects() 保持完全一致的效果规则
+    CardEffectMgr.applyToPlayer(player, cardName);
 }
 
 // 移动玩家
@@ -1580,6 +1349,14 @@ function update(dt) {
                 
                 return hot.duration > 0;
             });
+        }
+        
+        // v2.32.0 护盾到期处理（护体神光：持续3秒）
+        // 只扣除护体神光授予的那部分护盾，避免把观音咒等其他来源的护盾一起清空
+        if (player.shield > 0 && player.selfShieldAmount > 0 && game.time >= player.shieldEndTime) {
+            player.shield = Math.max(0, player.shield - player.selfShieldAmount);
+            player.selfShieldAmount = 0;
+            player.shieldEndTime = 0;
         }
         
         // 更新技能冷却
@@ -1976,8 +1753,8 @@ function update(dt) {
                     game.gold += enemy.exp;
                 }
                 
-                // 冰锥减速效果
-                if (p.type === 'ice' && p.slowDuration > 0) {
+                // 减速效果（冰锥 + 卡牌减速，如迟滞之阵）
+                if (p.slowDuration > 0) {
                     enemy.slowTimer = p.slowDuration;
                     enemy.slowAmount = p.slowAmount;
                 }
@@ -2186,7 +1963,10 @@ function spawnWaveEnemy() {
             exp: 20,
             isElite: true,
             auraRange: 100,
-            auraSpeedBonus: 0.2
+            auraSpeedBonus: 0.2,
+            // v2.32.0 定身/减速计时器
+            stunTimer: 0,
+            slowTimer: 0
         });
     } else {
         // 普通小怪
@@ -2204,7 +1984,10 @@ function spawnWaveEnemy() {
             color: '#888',
             alive: true,
             exp: 10,
-            isElite: false
+            isElite: false,
+            // v2.32.0 定身/减速计时器
+            stunTimer: 0,
+            slowTimer: 0
         });
     }
     
@@ -2462,6 +2245,7 @@ function renderEffects() {
                     effect.delay -= 0.016; // 假设60fps
                     if (effect.delay <= 0) {
                         // 雷电降落，造成伤害 v2.32.0 应用卡牌效果
+                        const hitEnemies = [];
                         game.enemies.forEach(enemy => {
                             if (!enemy.alive) return;
                             const dx = enemy.x - effect.x;
@@ -2475,13 +2259,46 @@ function renderEffects() {
                                     enemy.alive = false;
                                     game.gold += enemy.exp;
                                 }
-                                // v2.32.0 定身效果
+                                // v2.32.0 定身效果（使用主循环读取的 stunTimer）
                                 if (effect.cardStun && effect.cardStun > 0) {
-                                    enemy.stunned = true;
-                                    enemy.stunEndTime = game.time + effect.cardStun;
+                                    enemy.stunTimer = effect.cardStun;
                                 }
+                                hitEnemies.push(enemy);
                             }
                         });
+                        
+                        // v2.32.0 引雷诀：雷电穿透，额外命中半径外最近的 N 个目标
+                        const cardPierce = effect.cardPierce || 0;
+                        if (cardPierce > 0) {
+                            const extraTargets = game.enemies
+                                .filter(enemy => enemy.alive && !hitEnemies.includes(enemy))
+                                .map(enemy => {
+                                    const dx = enemy.x - effect.x;
+                                    const dy = enemy.y - effect.y;
+                                    return { enemy, dist: Math.sqrt(dx * dx + dy * dy) };
+                                })
+                                .sort((a, b) => a.dist - b.dist)
+                                .slice(0, cardPierce);
+                            
+                            extraTargets.forEach(({ enemy }) => {
+                                enemy.hp -= effect.damage;
+                                addFloatingText(enemy.x, enemy.y - 20, Math.floor(effect.damage), '#ffd700', 14);
+                                if (enemy.hp <= 0) {
+                                    enemy.alive = false;
+                                    game.gold += enemy.exp;
+                                }
+                                if (effect.cardStun && effect.cardStun > 0) {
+                                    enemy.stunTimer = effect.cardStun;
+                                }
+                                // 穿透命中特效
+                                game.effects.push({
+                                    type: 'lightningChain',
+                                    x: enemy.x,
+                                    y: enemy.y,
+                                    life: 0.3
+                                });
+                            });
+                        }
                     }
                 }
                 // 绘制雷电
@@ -2496,6 +2313,19 @@ function renderEffects() {
                     ctx.arc(effect.x, effect.y, effect.radius * 0.5, 0, Math.PI * 2);
                     ctx.fill();
                 }
+                break;
+            case 'lightningChain':
+                // v2.32.0 引雷诀：雷电穿透到额外目标时的落点特效
+                const chainAlpha = Math.max(0, Math.min(1, effect.life / 0.3));
+                ctx.strokeStyle = `rgba(255, 215, 0, ${chainAlpha})`;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(effect.x, effect.y, 20 * chainAlpha + 8, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.fillStyle = `rgba(255, 255, 255, ${chainAlpha})`;
+                ctx.beginPath();
+                ctx.arc(effect.x, effect.y, 4 * chainAlpha, 0, Math.PI * 2);
+                ctx.fill();
                 break;
             case 'yinYang':
                 // 阴阳逆转效果 - 黑白气流旋转扩散

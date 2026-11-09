@@ -11,6 +11,7 @@ const SkillManager = {
             case 'attack':
             case 'aoe':
             case 'meteors':
+            case 'homing':  // v2.32.0 御剑术：追踪投射物走攻击技能路径
                 this.useAttackSkill(skill, caster, targets);
                 break;
             case 'fan':
@@ -61,6 +62,10 @@ const SkillManager = {
         
         // v2.20.0 应用卡牌定身效果
         const cardStun = skillEffects.stun || 0;
+        
+        // v2.32.0 应用卡牌减速效果（迟滞之阵：御剑术命中减速30%）
+        const cardSlow = skillEffects.slow || 0;
+        const cardSlowDuration = skillEffects.slowDuration || (cardSlow > 0 ? 3 : 0);
         
         // v2.27.0 万剑诀：5把飞剑斜向下砸
         // v2.28.3 万剑诀飞剑绕开障碍物（弧线路径）
@@ -188,6 +193,8 @@ const SkillManager = {
                             pierce: cardPierce,
                             maxPierce: isHoming ? 5 : 0,  // v2.25.0 御剑术最多穿透5个目标
                             stunDuration: cardStun,
+                            slowDuration: cardSlowDuration,
+                            slowAmount: cardSlow,
                             canPassObstacle: true,  // v2.29.1 御剑术弧线绕开障碍物
                             // v2.29.0 御剑术锁定目标追踪
                             lockTarget: isHoming,
@@ -215,6 +222,8 @@ const SkillManager = {
                         pierce: cardPierce,
                         maxPierce: isHoming ? 5 : 0,  // v2.25.0 御剑术最多穿透5个目标
                         stunDuration: cardStun,
+                        slowDuration: cardSlowDuration,
+                        slowAmount: cardSlow,
                         canPassObstacle: true,  // v2.29.1 御剑术弧线绕开障碍物
                         // v2.29.0 御剑术锁定目标追踪
                         lockTarget: isHoming,
@@ -235,6 +244,8 @@ const SkillManager = {
                     pierce: cardPierce,
                     maxPierce: isHoming ? 5 : 0,  // v2.25.0 御剑术最多穿透5个目标
                     stunDuration: cardStun,
+                    slowDuration: cardSlowDuration,
+                    slowAmount: cardSlow,
                     canPassObstacle: true,  // v2.29.1 御剑术弧线绕开障碍物
                     // v2.29.0 御剑术锁定目标追踪
                     lockTarget: isHoming,
@@ -351,8 +362,8 @@ const SkillManager = {
         // v2.32.0 应用卡牌定身效果
         const cardStun = skillEffects.stun || 0;
         
-        // v2.32.0 护体神光：弹开时获得护盾
-        const cardShield = skillEffects.shield || 0;
+        // v2.32.0 护体神光：弹开时获得护盾（selfShield，与观音咒的 shield 区分）
+        const cardShield = skillEffects.selfShield || 0;
         
         // 对范围内所有敌人造成伤害和击退
         game.enemies.forEach(enemy => {
@@ -378,20 +389,34 @@ const SkillManager = {
                     enemy.y += (dy / dist) * knockbackDist;
                 }
                 
-                // v2.32.0 定身效果
+                // v2.32.0 定身效果（使用游戏主循环读取的 stunTimer）
                 if (cardStun > 0) {
-                    enemy.stunned = true;
-                    enemy.stunEndTime = game.time + cardStun;
+                    enemy.stunTimer = cardStun;
                 }
             }
         });
         
         // v2.32.0 护体神光效果：弹开时 caster 获得护盾
         if (cardShield > 0) {
-            const maxHp = caster.hp || caster.maxHp || 1000;
+            // 按最大生命值计算（需求：吸收30%最大生命值）
+            const maxHp = caster.maxHp || caster.hp || 1000;
             const shieldAmount = maxHp * cardShield;
-            caster.shield = (caster.shield || 0) + shieldAmount;
+            if (typeof caster.addShield === 'function') {
+                caster.addShield(shieldAmount);
+            } else {
+                caster.shield = (caster.shield || 0) + shieldAmount;
+            }
+            // 单独记录这部分护盾，到期时只扣这一部分（不误伤其他来源的护盾）
+            caster.selfShieldAmount = (caster.selfShieldAmount || 0) + shieldAmount;
             caster.shieldEndTime = game.time + 3; // 持续3秒
+            // 护盾特效
+            game.effects.push({
+                type: 'shield',
+                x: caster.x,
+                y: caster.y,
+                value: shieldAmount,
+                life: 1
+            });
         }
         
         // 添加特效
@@ -566,6 +591,9 @@ function createProjectile(caster, angle, damage, range, options = {}) {
         // v2.20.0 卡牌效果
         pierce: options.pierce || 0,
         stunDuration: options.stunDuration || 0,
+        // v2.32.0 卡牌减速效果（迟滞之阵）
+        slowDuration: options.slowDuration || 0,
+        slowAmount: options.slowAmount || 0,
         // v2.21.0 御剑术可以穿越障碍物
         canPassObstacle: options.canPassObstacle || false
     });
@@ -613,6 +641,9 @@ function createProjectileAt(caster, startX, startY, angle, damage, range, option
         swordColor: options.swordColor || '#3182ce',
         pierce: options.pierce || 0,
         stunDuration: options.stunDuration || 0,
+        // v2.32.0 卡牌减速效果（迟滞之阵）
+        slowDuration: options.slowDuration || 0,
+        slowAmount: options.slowAmount || 0,
         canPassObstacle: options.canPassObstacle || false,
         // v2.25.1 御剑术穿透记录
         hitEnemies: [],

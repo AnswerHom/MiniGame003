@@ -9,18 +9,50 @@ MiniGame003/
 ├── version.txt         # 版本信息
 ├── README.md           # 项目说明
 ├── doc/                # 需求文档目录
-│   └── 需求文档_v2.4.0.md
+│   └── 需求文档_v2.32.0.md
+├── tests/              # 单元测试目录
+│   └── card-effects.test.js  # 卡牌效果单元测试（node tests/card-effects.test.js）
 └── js/                 # JavaScript代码目录
     ├── main.js         # 入口脚本
     ├── game.js         # 游戏主逻辑
     ├── config.js       # 全局配置（角色、技能、卡牌）
-    ├── teamMgr.js      # 队伍管理 (v2.3.1)
-    ├── skillMgr.js     # 技能管理 (v2.3.1)
-    ├── rogueMgr.js    # 肉鸽系统 (v2.6.0)
     ├── player.js       # 角色类定义
     ├── enemy.js        # 敌人系统 (v2.3.2~v2.4.0)
+    ├── mgr/            # 管理器目录
+    │   ├── teamMgr.js      # 队伍管理 (v2.3.1)
+    │   ├── skillMgr.js     # 技能管理 (v2.3.1)
+    │   ├── rogueMgr.js     # 肉鸽系统 (v2.6.0)
+    │   └── cardEffectMgr.js # 卡牌效果管理 (v2.32.0) - 卡牌效果类型的唯一映射入口
+    ├── scene/          # 场景目录
+    │   └── battle.js
     └── ui/             # UI组件目录
+        ├── ui.js
+        ├── lobby-ui.js
+        ├── battle-ui.js
+        └── battle-rogue-ui.js
 ```
+
+### 卡牌效果管理（js/mgr/cardEffectMgr.js）
+
+v2.32.0 起，卡牌效果的映射关系统一收敛到 `CardEffectMgr`，`applyCardEffects()`（开局统一应用）
+与 `applySingleCardEffect()`（战斗中即时应用）走**完全同一条代码路径**，不再各维护一份 switch。
+
+| 方法 | 说明 |
+|------|------|
+| `CardEffectMgr.createSkillEffects()` | 创建一份完整的技能效果对象（所有效果字段默认值） |
+| `CardEffectMgr.applyToSkillEffects(skillEffects, effect, value)` | 把「效果类型 + 数值」写入技能效果对象 |
+| `CardEffectMgr.applyToPlayer(player, cardName)` | 应用一张卡牌到玩家（单卡即时生效路径） |
+
+新增效果类型时，只需在 `applyToSkillEffects` 的 switch 中登记一次，两条应用路径同时生效。
+
+### 玩家/敌人状态字段
+
+| 字段 | 说明 |
+|------|------|
+| `stunTimer` | 定身剩余时间（敌人） |
+| `slowTimer` / `slowAmount` | 减速剩余时间 / 减速强度（敌人） |
+| `shield` / `shieldEndTime` | 护盾值 / 护盾到期时间（玩家） |
+| `selfShieldAmount` | 护体神光单独授予的护盾量，到期时只扣这一部分 |
 
 ## v2.32.0 更新 - 阿奴角色肉鸽卡牌设计
 
@@ -175,9 +207,9 @@ MiniGame003/
 ## 肉鸽卡池
 
 ### 李逍遥卡池
-- 御剑术强化：锋芒毕露、分光化影、定身咒、万剑齐发
-- 四方剑阵强化：剑荡八荒、剑阵加强、迟滞之阵、幻剑生花
-- 万剑护体强化：剑锋凌厉、剑域扩张、剑鸣不绝、剑气回天
+- 飞剑术强化：锋芒毕露、分光化影、定身咒、万剑齐发
+- 御剑术强化：剑荡八荒、剑影追踪、迟滞之阵、穿心一箭
+- 万剑诀强化：万剑齐发、剑雨滂沱、锋芒毕露、震颤大地
 
 ### 赵灵儿卡池
 - 五雷咒强化：雷光普照、群体治愈、持续治疗、雷劫
@@ -185,9 +217,9 @@ MiniGame003/
 - 圣灵复活强化：复活祝福、群体复活、快速复活、复活传承
 
 ### 阿奴卡池
-- 风雪冰天强化：寒冰之心、冰封千里、冰晶绽放、绝对零度
-- 雷劫强化：天雷罚世、雷云密布、连锁闪电、雷神降世
-- 阴阳逆转强化：太极生两仪、阴阳交错、混沌初开、逆转乾坤
+- 风雪冰天强化：冰魄银光、寒冰领域、冰封千里、冰雪加身
+- 雷劫强化：天雷滚滚、雷神之怒、麻痹之雷、引雷诀
+- 阴阳逆转强化：阴阳相生、气震山河、护体神光、阴阳轮回
 
 ## 波次系统
 

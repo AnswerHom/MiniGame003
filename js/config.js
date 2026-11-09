@@ -213,7 +213,8 @@ const CARD_DATA = {
     // 阿奴 - 阴阳逆转卡牌 v2.32.0
     '阴阳相生': { skill: '阴阳逆转', effect: 'damage', value: 0.3, rarity: '普通', desc: '伤害+30%' },
     '气震山河': { skill: '阴阳逆转', effect: 'range', value: 30, rarity: '稀有', desc: '弹开半径+30px' },
-    '护体神光': { skill: '阴阳逆转', effect: 'shield', value: 0.3, rarity: '稀有', desc: '弹开时获得护盾（吸收30%最大生命值，持续3秒）' },
+    // v2.32.0 fix: 使用独立效果类型 selfShield，与观音咒的 shield（护盾量加成）区分
+    '护体神光': { skill: '阴阳逆转', effect: 'selfShield', value: 0.3, rarity: '稀有', desc: '弹开时获得护盾（吸收30%最大生命值，持续3秒）' },
     '阴阳轮回': { skill: '阴阳逆转', effect: 'cooldown', value: -10, rarity: '史诗', desc: '大招冷却-10秒' },
     
     // v2.12.0 技能抽取 - 技能卡（抽到后装备到角色）
