@@ -11,7 +11,8 @@ MiniGame003/
 ├── doc/                # 需求文档目录
 │   └── 需求文档_v2.32.0.md
 ├── tests/              # 单元测试目录
-│   └── card-effects.test.js  # 卡牌效果单元测试（node tests/card-effects.test.js）
+│   ├── card-effects.test.js       # 卡牌效果单元测试（node tests/card-effects.test.js）
+│   └── card-data-integrity.test.js # 卡牌数据完整性测试（node tests/card-data-integrity.test.js）
 └── js/                 # JavaScript代码目录
     ├── main.js         # 入口脚本
     ├── game.js         # 游戏主逻辑
@@ -50,9 +51,34 @@ v2.32.0 起，卡牌效果的映射关系统一收敛到 `CardEffectMgr`，`appl
 | 字段 | 说明 |
 |------|------|
 | `stunTimer` | 定身剩余时间（敌人） |
+
 | `slowTimer` / `slowAmount` | 减速剩余时间 / 减速强度（敌人） |
 | `shield` / `shieldEndTime` | 护盾值 / 护盾到期时间（玩家） |
 | `selfShieldAmount` | 护体神光单独授予的护盾量，到期时只扣这一部分 |
+
+## 缺陷修复记录（不升版本号）
+
+### 卡牌 key 覆盖导致关联卡牌永久失效
+- 现象：`CARD_DATA` 中「锋芒毕露」「万剑齐发」「雷劫」三张卡与后续同名卡 key 冲突，
+  JS 对象字面量后者覆盖前者 → 飞剑术的锋芒毕露/万剑齐发、赵灵儿的雷劫三张卡**永远抽不到、也永不生效**
+- 修复：三张卡改用独立内部 id（`锋芒毕露_飞剑术` / `万剑齐发_飞剑术` / `雷劫_五雷咒`），
+  显示名用 `name` 字段承载，UI 统一取 `cardData.name || cardName`
+- 新增回归测试：`tests/card-data-integrity.test.js`
+
+### 抽卡池残留已删除的「通用」「功能」池
+- 现象：v2.20.0 已删除通用/功能卡牌，但 `CARDS` 里两个池还在，
+  `getRandomCard()` 会抽到 `CARD_DATA` 中不存在的卡（如「身轻如燕」）→ 抽卡界面取 rarity 报错
+- 修复：移除 `CARDS` 中的「通用」「功能」两个池
+
+### `drawGachaResults` 重复定义
+- 现象：`js/game.js` 与 `js/ui/ui.js` 各定义一份 `drawGachaResults`，
+  `index.html` 中 `js/game.js` 先加载 → game.js 那份被 ui.js 覆盖成为死代码，
+  且它缺少 `CARD_DATA[cardName]` 空值保护
+- 修复：删除 `js/game.js` 中的重复定义，保留 `js/ui/ui.js` 的实现
+
+### 「雷劫」卡效果类型无处理分支
+- 现象：赵灵儿「雷劫」卡 effect 为 `attack`，`applyToSkillEffects` 未登记该类型 → 卡牌完全无效
+- 修复：在 `applyToSkillEffects` 登记 `attack` → `damageBonus += value`（五雷咒本身是 attack 类型技能，映射到伤害加成）
 
 ## v2.32.0 更新 - 阿奴角色肉鸽卡牌设计
 
@@ -207,12 +233,12 @@ v2.32.0 起，卡牌效果的映射关系统一收敛到 `CardEffectMgr`，`appl
 ## 肉鸽卡池
 
 ### 李逍遥卡池
-- 飞剑术强化：锋芒毕露、分光化影、定身咒、万剑齐发
+- 飞剑术强化：锋芒毕露（id `锋芒毕露_飞剑术`）、分光化影、定身咒、万剑齐发（id `万剑齐发_飞剑术`）
 - 御剑术强化：剑荡八荒、剑影追踪、迟滞之阵、穿心一箭
 - 万剑诀强化：万剑齐发、剑雨滂沱、锋芒毕露、震颤大地
 
 ### 赵灵儿卡池
-- 五雷咒强化：雷光普照、群体治愈、持续治疗、雷劫
+- 五雷咒强化：雷光普照、群体治愈、持续治疗、雷劫（id `雷劫_五雷咒`）
 - 观音咒强化：金刚护体、护盾强化、反射护盾、水灵护盾
 - 圣灵复活强化：复活祝福、群体复活、快速复活、复活传承
 
@@ -272,6 +298,26 @@ v2.32.0 起，卡牌效果的映射关系统一收敛到 `CardEffectMgr`，`appl
 - 攻击类：御剑术、四方剑阵、万剑护体相关卡牌
 - 功能类：五雷咒、观音咒、圣灵复活相关卡牌
 - 通用类：移动速度、防御、暴击相关卡牌
+
+### 卡牌内部 id 与显示名（重要）
+
+`CARD_DATA` 是 JS 对象字面量，**同名 key 后者会覆盖前者**。因此当两张卡显示名相同
+（如「锋芒毕露」既属于飞剑术又属于万剑诀）时，必须使用不同的内部 id，用 `name` 字段
+承载显示名。
+
+| 内部 id | 显示名 | 所属技能 | 说明 |
+|---------|--------|---------|------|
+| `锋芒毕露_飞剑术` | 锋芒毕露 | 飞剑术 | 伤害+20% |
+| `锋芒毕露` | 锋芒毕露 | 万剑诀 | 伤害+30% |
+| `万剑齐发_飞剑术` | 万剑齐发 | 飞剑术 | 散射3道 |
+| `万剑齐发` | 万剑齐发 | 万剑诀 | 发射数量+3 |
+| `雷劫_五雷咒` | 雷劫 | 五雷咒（赵灵儿） | 伤害+50% |
+| `雷劫` | 雷劫 | 雷劫（阿奴） | 装备技能：雷劫 |
+
+约定：
+- `CARDS`（抽卡池）、`game.playerCards`、`game.gachaState.cardInventory` 一律存**内部 id**
+- UI 显示一律取 `CARD_DATA[id].name || id`
+- 新增卡牌前先确认 id 全局唯一；`node tests/card-data-integrity.test.js` 会做校验
 
 ### 卡牌稀有度
 - 普通（绿色）：基础属性加成

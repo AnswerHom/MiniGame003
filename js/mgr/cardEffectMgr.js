@@ -44,6 +44,11 @@ const CardEffectMgr = {
             case 'damage':
                 skillEffects.damageBonus += value;
                 return true;
+            case 'attack':
+                // 「雷劫」卡（赵灵儿·五雷咒）：伤害+50%
+                // 五雷咒本身就是 attack 类型技能，故映射到伤害加成
+                skillEffects.damageBonus += value;
+                return true;
             case 'attackSpeed':
                 skillEffects.attackSpeed *= (1 + value);
                 return true;

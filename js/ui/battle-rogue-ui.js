@@ -142,10 +142,11 @@ function drawBattleRogue() {
         ctx.globalAlpha = 1.0;
         
         // 卡牌名称 - 增大字体
+        // 显示名优先用 cardData.name（同名卡牌用独立 id 区分时使用），否则用 key
         ctx.fillStyle = '#fff';
         ctx.font = 'bold 18px Microsoft YaHei';
         ctx.textAlign = 'center';
-        ctx.fillText(cardName, cardX + cardWidth / 2, cardY + 40);
+        ctx.fillText(cardData.name || cardName, cardX + cardWidth / 2, cardY + 40);
         
         // 技能类型
         ctx.fillStyle = '#aaa';

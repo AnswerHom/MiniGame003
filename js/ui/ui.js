@@ -184,13 +184,15 @@ function drawGachaResults() {
             // cardName 是字符串，从 CARD_DATA 获取稀有度
             const cardData = CARD_DATA[cardName] || {};
             const rarity = cardData.rarity || '普通';
-            
+            // 显示名优先取 cardData.name（同名卡牌用独立 id 区分时使用）
+            const displayName = cardData.name || cardName;
+
             ctx.fillStyle = getCardColor(rarity);
             ctx.fillRect(x - 25, cardY - 15, 50, 30);
-            
+
             ctx.fillStyle = '#fff';
             ctx.font = '12px Microsoft YaHei';
-            ctx.fillText(cardName.substring(0, 4), x, cardY + 5);
+            ctx.fillText(displayName.substring(0, 4), x, cardY + 5);
         });
     }
 }

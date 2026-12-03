@@ -190,7 +190,7 @@ function handleBattleRogueClick(x, y) {
                     });
                 }
                 
-                battleRogueState.selectedCard = cardName;
+                battleRogueState.selectedCard = (CARD_DATA[cardName] && CARD_DATA[cardName].name) || cardName;
             }
             
             battleRogueState.showResult = true;

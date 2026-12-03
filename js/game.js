@@ -809,67 +809,6 @@ function drawMiniMap() {
     ctx.fillText(region.name, mapX + mapSize / 2, mapY + mapSize + 12);
 }
 
-// 绘制大厅
-// 绘制抽卡结果
-function drawGachaResults() {
-    const ctx = game.ctx;
-    const cards = game.gachaState.drawnCards;
-    const startX = game.width / 2 - 160;
-    const y = 340;
-    
-    cards.forEach((card, i) => {
-        const x = startX + i * 80;
-        
-        // 卡牌背景
-        ctx.fillStyle = getCharacterColor(card);
-        ctx.fillRect(x - 35, y - 45, 70, 90);
-        
-        // 头像
-        ctx.fillStyle = '#fff';
-        ctx.beginPath();
-        ctx.arc(x, y, 20, 0, Math.PI * 2);
-        ctx.fill();
-        
-        // 角色名
-        ctx.fillStyle = '#fff';
-        ctx.font = '12px Microsoft YaHei';
-        ctx.fillText(card, x, y + 55);
-    });
-    
-    // 绘制获得的卡牌
-    if (game.gachaState.drawnCardsList && game.gachaState.drawnCardsList.length > 0) {
-        ctx.fillStyle = '#fff';
-        ctx.font = '16px Microsoft YaHei';
-        ctx.textAlign = 'center';
-        ctx.fillText('获得卡牌:', game.width / 2, y + 100);
-        
-        const cardList = game.gachaState.drawnCardsList;
-        const cardStartX = game.width / 2 - (cardList.length * 50) / 2;
-        
-        cardList.forEach((cardName, i) => {
-            const cx = cardStartX + i * 50;
-            const cy = y + 130;
-            const cardData = CARD_DATA[cardName];
-            
-            // 卡牌背景
-            ctx.fillStyle = CARD_RARITY_COLORS[cardData.rarity];
-            ctx.fillRect(cx - 20, cy - 25, 40, 50);
-            
-            // 卡牌名
-            ctx.fillStyle = '#fff';
-            ctx.font = '8px Microsoft YaHei';
-            ctx.fillText(cardName.substring(0, 4), cx, cy + 5);
-        });
-    }
-    
-    // 显示新获得提示
-    const newChars = cards.filter(c => !game.gachaState.ownedCharacters.includes(c));
-    if (newChars.length > 0) {
-        ctx.fillStyle = COLORS.ui.gold;
-        ctx.font = '20px Microsoft YaHei';
-        ctx.fillText('新角色: ' + newChars.join(', '), game.width / 2, y + 120);
-    }
-}
 
 // 大厅交互
 function selectCharacter(x, y) {
