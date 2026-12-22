@@ -600,148 +600,6 @@ function activateSwordOrbit(player, skill) {
     });
 }
 
-// 绘制主菜单/抽卡界面
-// 绘制主菜单（点击开始）
-function drawMenu() {
-    const ctx = game.ctx;
-    ctx.fillStyle = COLORS.background;
-    ctx.fillRect(0, 0, game.width, game.height);
-    
-    // 标题
-    ctx.fillStyle = COLORS.ui.gold;
-    ctx.font = 'bold 64px Microsoft YaHei';
-    ctx.textAlign = 'center';
-    ctx.fillText('仙剑肉鸽', game.width / 2, game.height / 2 - 50);
-    
-    // 点击开始提示
-    ctx.fillStyle = '#fff';
-    ctx.font = '24px Microsoft YaHei';
-    ctx.fillText('点击屏幕开始游戏', game.width / 2, game.height / 2 + 30);
-}
-
-// 绘制大地图
-function drawMap() {
-    const ctx = game.ctx;
-    const region = game.regions[game.currentRegion];
-    
-    // 背景
-    ctx.fillStyle = region.background;
-    ctx.fillRect(0, 0, game.width, game.height);
-    
-    // 装饰效果
-    if (region.decoration === 'flowers') {
-        for (let i = 0; i < 20; i++) {
-            const x = (Date.now() / 50 + i * 50) % game.width;
-            const y = (Date.now() / 30 + i * 40) % game.height;
-            ctx.fillStyle = 'rgba(255, 182, 193, 0.5)';
-            ctx.beginPath();
-            ctx.arc(x, y, 3, 0, Math.PI * 2);
-            ctx.fill();
-        }
-    } else if (region.decoration === 'fire') {
-        for (let i = 0; i < 15; i++) {
-            const x = Math.sin(Date.now() / 1000 + i) * 100 + game.width / 2;
-            const y = Math.cos(Date.now() / 800 + i * 2) * 50 + game.height / 2 + 100;
-            ctx.fillStyle = 'rgba(255, 200, 100, 0.8)';
-            ctx.beginPath();
-            ctx.arc(x, y, 2 + Math.sin(Date.now() / 200 + i) * 1, 0, Math.PI * 2);
-            ctx.fill();
-        }
-    } else if (region.decoration === 'fireflies') {
-        for (let i = 0; i < 25; i++) {
-            const x = (Math.sin(Date.now() / 800 + i * 0.5) * 200 + game.width / 2);
-            const y = (Math.cos(Date.now() / 600 + i * 0.7) * 150 + game.height / 2);
-            ctx.fillStyle = `rgba(100, 255, 100, ${0.3 + Math.sin(Date.now() / 300 + i) * 0.3})`;
-            ctx.beginPath();
-            ctx.arc(x, y, 2 + Math.sin(Date.now() / 200 + i) * 1, 0, Math.PI * 2);
-            ctx.fill();
-        }
-    }
-    
-    // 标题
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 36px Microsoft YaHei';
-    ctx.textAlign = 'center';
-    ctx.fillText('选择区域', game.width / 2, 60);
-    
-    // 绘制区域卡片
-    const regions = Object.keys(game.regions);
-    const cardWidth = 200;
-    const cardHeight = 250;
-    const startX = game.width / 2 - (regions.length * cardWidth + (regions.length - 1) * 30) / 2;
-    const cardY = game.height / 2 - cardHeight / 2;
-    
-    regions.forEach((regionName, i) => {
-        const x = startX + i * (cardWidth + 30);
-        const r = game.regions[regionName];
-        
-        // 卡片背景
-        ctx.fillStyle = r.unlocked ? '#3d3d5c' : '#2d2d3c';
-        ctx.fillRect(x, cardY, cardWidth, cardHeight);
-        
-        // 边框
-        ctx.strokeStyle = r.unlocked ? '#ffd700' : '#555';
-        ctx.lineWidth = game.currentRegion === regionName ? 4 : 2;
-        ctx.strokeRect(x, cardY, cardWidth, cardHeight);
-        
-        // 区域名
-        ctx.fillStyle = r.unlocked ? '#ffd700' : '#888';
-        ctx.font = 'bold 24px Microsoft YaHei';
-        ctx.fillText(r.name, x + cardWidth / 2, cardY + 40);
-        
-        // 波次范围
-        ctx.fillStyle = '#aaa';
-        ctx.font = '16px Microsoft YaHei';
-        ctx.fillText(r.startWave + '-' + r.endWave + '波', x + cardWidth / 2, cardY + 80);
-        
-        // 状态
-        if (r.completed) {
-            ctx.fillStyle = '#44ff44';
-            ctx.font = '18px Microsoft YaHei';
-            ctx.fillText('✓ 已通关', x + cardWidth / 2, cardY + 120);
-        } else if (!r.unlocked) {
-            ctx.fillStyle = '#888';
-            ctx.font = '18px Microsoft YaHei';
-            ctx.fillText('🔒 未解锁', x + cardWidth / 2, cardY + 120);
-        } else {
-            ctx.fillStyle = '#4a90d9';
-            ctx.font = '18px Microsoft YaHei';
-            ctx.fillText('进行中', x + cardWidth / 2, cardY + 120);
-        }
-        
-        // 难度星星
-        let stars = '';
-        if (r.endWave <= 10) stars = '⭐';
-        else if (r.endWave <= 20) stars = '⭐⭐';
-        else stars = '⭐⭐⭐';
-        ctx.fillStyle = '#ffd700';
-        ctx.font = '20px Microsoft YaHei';
-        ctx.fillText(stars, x + cardWidth / 2, cardY + 160);
-        
-        // 进入按钮
-        if (r.unlocked) {
-            ctx.fillStyle = r.completed ? '#44aa44' : '#4a90d9';
-            ctx.fillRect(x + 30, cardY + 180, cardWidth - 60, 40);
-            ctx.fillStyle = '#fff';
-            ctx.font = '18px Microsoft YaHei';
-            ctx.fillText(r.completed ? '重复挑战' : '进入', x + cardWidth / 2, cardY + 207);
-        }
-        
-        // 存储位置
-        r.uiX = x;
-        r.uiY = cardY;
-        r.uiW = cardWidth;
-        r.uiH = cardHeight;
-    });
-    
-    // 小地图（右上角）
-    drawMiniMap();
-    
-    // 肉鸽按钮
-    drawBattleRogueButton();
-}
-
-// 绘制小地图
 // 绘制障碍物
 function drawObstacles() {
     const ctx = game.ctx;
@@ -781,35 +639,6 @@ function drawObstacles() {
     });
 }
 
-function drawMiniMap() {
-    const ctx = game.ctx;
-    const mapSize = 80;
-    const mapX = game.width - mapSize - 20;
-    const mapY = 60;
-    
-    // 背景
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
-    ctx.fillRect(mapX, mapY, mapSize, mapSize);
-    
-    // 区域颜色
-    const region = game.regions[game.currentRegion];
-    ctx.fillStyle = region.background;
-    ctx.fillRect(mapX + 5, mapY + 5, mapSize - 10, mapSize - 10);
-    
-    // 当前区域标记
-    ctx.fillStyle = '#ffd700';
-    ctx.beginPath();
-    ctx.arc(mapX + mapSize / 2, mapY + mapSize / 2, 6, 0, Math.PI * 2);
-    ctx.fill();
-    
-    // 区域名
-    ctx.fillStyle = '#fff';
-    ctx.font = '10px Microsoft YaHei';
-    ctx.textAlign = 'center';
-    ctx.fillText(region.name, mapX + mapSize / 2, mapY + mapSize + 12);
-}
-
-
 // 大厅交互
 function selectCharacter(x, y) {
     // 检查角色点击（选择队伍）
@@ -835,7 +664,7 @@ function selectCharacter(x, y) {
     // 同步 game.team
     game.team = TeamManager.getMembers();
     
-    // 检查单抽按钮
+    // 检查单抽按钮（ui/lobby-ui.js 绘制于 width/2-200 ~ width/2-40, height-160 ~ height-110）
     if (x >= game.width / 2 - 200 && x <= game.width / 2 - 40 &&
         y >= game.height - 160 && y <= game.height - 110) {
         if (game.diamond >= 20) {
@@ -844,8 +673,8 @@ function selectCharacter(x, y) {
         return;
     }
     
-    // 检查抽卡按钮
-    if (x >= game.width / 2 - 80 && x <= game.width / 2 + 80 &&
+    // 检查十连抽按钮（绘制于 width/2+40 ~ width/2+200）
+    if (x >= game.width / 2 + 40 && x <= game.width / 2 + 200 &&
         y >= game.height - 160 && y <= game.height - 110) {
         if (game.diamond >= 180) {
             game.state = 'gacha';
@@ -854,14 +683,29 @@ function selectCharacter(x, y) {
         return;
     }
     
-    // 检查开始战斗按钮
-    if (game.team.length > 0 &&
-        x >= game.width / 2 - 80 && x <= game.width / 2 + 80 &&
-        y >= game.height - 80 && y <= game.height - 30) {
-        startGame();
+    // 检查金币兑换钻石按钮（绘制于 width/2-80 ~ width/2+80, height-100 ~ height-65）
+    if (x >= game.width / 2 - 80 && x <= game.width / 2 + 80 &&
+        y >= game.height - 100 && y <= game.height - 65) {
+        if (game.gold >= 100) {
+            game.gold -= 100;
+            game.diamond += 10;
+        }
+        return;
     }
     
-    // 检查大地图按钮
+    // 检查开始游戏按钮（绘制于 width/2-80 ~ width/2+80, height-50 ~ height-15）
+    if (game.team.length > 0 &&
+        x >= game.width / 2 - 80 && x <= game.width / 2 + 80 &&
+        y >= game.height - 50 && y <= game.height - 15) {
+        startGame();
+        return;
+    }
+    
+    // 大地图入口（保留原有行为）
+    // 注意：v2.9.0 需求已删除大厅右下角可见的「大地图」按钮，
+    // 但大地图探索系统（v1.8.0：区域选择 + 区域解锁）仍是有效玩法，
+    // 锁妖塔 / 神木林 只能从这里进入。此处保留原有点击区（右下角），
+    // 待新需求给出明确的入口交互方案后再统一调整。
     if (x >= game.width - 120 && x <= game.width - 20 &&
         y >= game.height - 60 && y <= game.height - 20) {
         game.state = 'map';
@@ -2111,46 +1955,6 @@ function drawBoundaries() {
         gradient4.addColorStop(1, 'rgba(200, 200, 200, 0.5)');
         ctx.fillStyle = gradient4;
         ctx.fillRect(0, Math.max(game.height - edgeWidth, screenBottom), game.width, game.height - screenBottom);
-    }
-}
-
-// 绘制战斗区域边框
-function drawBattleArea() {
-    const ctx = game.ctx;
-    
-    // 战斗区域（圆形）
-    const centerX = game.width / 2;
-    const centerY = game.height / 2;
-    const radius = Math.min(game.width, game.height) * 0.4;
-    
-    // 外圈淡金色边框
-    ctx.strokeStyle = 'rgba(218, 165, 32, 0.3)';
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
-    ctx.stroke();
-    
-    // 内圈边框
-    ctx.strokeStyle = 'rgba(218, 165, 32, 0.5)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, radius - 10, 0, Math.PI * 2);
-    ctx.stroke();
-}
-
-// 绘制战斗装饰
-function drawBattleDecorations() {
-    const ctx = game.ctx;
-    const time = Date.now();
-    
-    // 飘落花瓣
-    for (let i = 0; i < 15; i++) {
-        const x = (time / 30 + i * 60) % game.width;
-        const y = (time / 20 + i * 40) % game.height;
-        ctx.fillStyle = 'rgba(255, 182, 193, 0.4)';
-        ctx.beginPath();
-        ctx.arc(x, y, 2, 0, Math.PI * 2);
-        ctx.fill();
     }
 }
 

@@ -1,6 +1,7 @@
 // ===== 仙剑肉鸽 - UI系统 =====
-
-// ===== 大厅UI =====
+// 注：大厅界面（drawLobby）已抽到 js/ui/lobby-ui.js，
+//     战斗场景（drawBattleArea/drawBattleDecorations）已抽到 js/scene/battle.js。
+//     本文件保留：菜单、抽卡结果、大地图、结束/胜利界面。
 
 // 绘制菜单
 function drawMenu() {
@@ -20,120 +21,6 @@ function drawMenu() {
     ctx.fillStyle = '#fff';
     ctx.font = '20px Microsoft YaHei';
     ctx.fillText('点击开始', game.width / 2, game.height / 2 + 20);
-}
-
-// 绘制大厅
-function drawLobby() {
-    const ctx = game.ctx;
-    ctx.fillStyle = COLORS.background;
-    ctx.fillRect(0, 0, game.width, game.height);
-    
-    // 标题
-    ctx.fillStyle = COLORS.ui.gold;
-    ctx.font = 'bold 48px Microsoft YaHei';
-    ctx.textAlign = 'center';
-    ctx.fillText('仙剑肉鸽', game.width / 2, 80);
-    
-    // 顶部资源显示
-    ctx.fillStyle = '#87ceeb';
-    ctx.font = '20px Microsoft YaHei';
-    ctx.textAlign = 'right';
-    ctx.fillText('💎 ' + game.diamond, game.width - 20, 40);
-    
-    ctx.fillStyle = COLORS.ui.gold;
-    ctx.fillText('💰 ' + game.gold, game.width - 150, 40);
-    
-    ctx.textAlign = 'center';
-    
-    // 队伍显示
-    ctx.fillStyle = '#fff';
-    ctx.font = '18px Microsoft YaHei';
-    ctx.fillText('当前队伍 (' + game.team.length + '/5)', game.width / 2, 130);
-    
-    // 绘制已拥有角色
-    const charList = CHARACTER_LIST;
-    const teamStartX = game.width / 2 - 120;
-    
-    charList.forEach((char, i) => {
-        const x = teamStartX + i * 120;
-        const y = 200;
-        const owned = game.gachaState.ownedCharacters.includes(char);
-        const inTeam = game.team.includes(char);
-        
-        // 角色框
-        ctx.fillStyle = owned ? getCharacterColor(char) : '#333';
-        ctx.fillRect(x - 40, y - 30, 80, 80);
-        
-        // 如果在队伍中，显示选中边框
-        if (inTeam) {
-            ctx.strokeStyle = COLORS.ui.gold;
-            ctx.lineWidth = 3;
-            ctx.strokeRect(x - 43, y - 33, 86, 86);
-        }
-        
-        if (owned) {
-            const selected = inTeam;
-            
-            ctx.fillStyle = '#fff';
-            ctx.font = '14px Microsoft YaHei';
-            ctx.fillText(char, x, y + 65);
-            
-            // 选中标记
-            if (selected) {
-                ctx.fillStyle = '#44ff44';
-                ctx.beginPath();
-                ctx.arc(x + 35, y - 20, 10, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.fillStyle = '#fff';
-                ctx.font = '12px Microsoft YaHei';
-                ctx.fillText('✓', x + 35, y - 16);
-            }
-        } else {
-            ctx.fillStyle = '#666';
-            ctx.font = '12px Microsoft YaHei';
-            ctx.fillText('未获得', x, y + 65);
-        }
-    });
-    
-    // 抽卡区域标题
-    ctx.fillStyle = '#fff';
-    ctx.font = '20px Microsoft YaHei';
-    ctx.fillText('抽卡区域', game.width / 2, 330);
-    
-    // 绘制抽卡按钮
-    // 单抽按钮
-    ctx.fillStyle = game.diamond >= 20 ? '#4a5568' : '#333';
-    ctx.fillRect(game.width / 2 - 200, game.height - 160, 160, 50);
-    ctx.fillStyle = '#fff';
-    ctx.font = '18px Microsoft YaHei';
-    ctx.fillText('单抽 20💎', game.width / 2 - 120, game.height - 125);
-    
-    // 十连抽按钮
-    ctx.fillStyle = game.diamond >= 180 ? '#4a5568' : '#333';
-    ctx.fillRect(game.width / 2 + 40, game.height - 160, 160, 50);
-    ctx.fillStyle = '#fff';
-    ctx.fillText('十连 180💎', game.width / 2 + 120, game.height - 125);
-    
-    // 金币兑换钻石按钮
-    ctx.fillStyle = game.gold >= 100 ? '#4a5568' : '#333';
-    ctx.fillRect(game.width / 2 - 80, game.height - 100, 160, 35);
-    ctx.fillStyle = '#fff';
-    ctx.font = '14px Microsoft YaHei';
-    ctx.fillText('100💰 → 10💎', game.width / 2, game.height - 75);
-    
-    // 开始游戏按钮
-    if (game.team.length > 0) {
-        ctx.fillStyle = COLORS.ui.gold;
-        ctx.fillRect(game.width / 2 - 80, game.height - 50, 160, 35);
-        ctx.fillStyle = '#000';
-        ctx.font = '16px Microsoft YaHei';
-        ctx.fillText('开始游戏', game.width / 2, game.height - 27);
-    }
-    
-    // 抽卡结果展示
-    if (game.gachaState.drawnCards.length > 0) {
-        drawGachaResults();
-    }
 }
 
 // 绘制抽卡结果
@@ -196,6 +83,37 @@ function drawGachaResults() {
         });
     }
 }
+
+// 绘制区域小地图（右上角，显示当前区域）
+function drawRegionMiniMap() {
+    const ctx = game.ctx;
+    const mapSize = 80;
+    const mapX = game.width - mapSize - 20;
+    const mapY = 60;
+    
+    // 背景
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+    ctx.fillRect(mapX, mapY, mapSize, mapSize);
+    
+    // 区域颜色
+    const region = game.regions[game.currentRegion];
+    ctx.fillStyle = region.background;
+    ctx.fillRect(mapX + 5, mapY + 5, mapSize - 10, mapSize - 10);
+    
+    // 当前区域标记
+    ctx.fillStyle = '#ffd700';
+    ctx.beginPath();
+    ctx.arc(mapX + mapSize / 2, mapY + mapSize / 2, 6, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 区域名
+    ctx.fillStyle = '#fff';
+    ctx.font = '10px Microsoft YaHei';
+    ctx.textAlign = 'center';
+    ctx.fillText(region.name, mapX + mapSize / 2, mapY + mapSize + 12);
+}
+
+
 
 // 绘制大地图
 function drawMap() {
@@ -312,20 +230,14 @@ function drawMap() {
         r.uiH = cardHeight;
     });
     
-    // 小地图（右上角）
-    drawMiniMap();
+    // 小地图（右上角，显示当前区域）
+    drawRegionMiniMap();
     
     // 肉鸽按钮
     drawBattleRogueButton();
 }
 
-// ===== 战斗UI =====
-
-// 绘制UI
-
-// 绘制游戏中UI
-
-// 绘制玩家列表
+// ===== 结束界面 =====
 
 // 绘制游戏结束
 function drawGameOver() {
@@ -350,8 +262,42 @@ function drawGameOver() {
     ctx.fillStyle = COLORS.ui.gold;
     ctx.fillText('获得金币: ' + game.gold, game.width / 2, game.height / 2 + 40);
     
-    // 重新开始提示
+    // 返回大厅按钮（点击区域见 game.js 中 game.state === 'gameover' 分支）
+    ctx.fillStyle = '#4a5568';
+    ctx.fillRect(game.width / 2 - 80, game.height / 2 + 100, 160, 50);
     ctx.fillStyle = '#fff';
-    ctx.font = '18px Microsoft YaHei';
-    ctx.fillText('点击屏幕重新开始', game.width / 2, game.height * 2 / 3);
+    ctx.font = '20px Microsoft YaHei';
+    ctx.fillText('返回大厅', game.width / 2, game.height / 2 + 133);
+}
+
+// 绘制胜利界面（v2.3.3 第12波BOSS战通关）
+// 注：早期重构误删了本函数，导致通关时 gameLoop 调用 drawVictory() 抛 ReferenceError
+function drawVictory() {
+    const ctx = game.ctx;
+    
+    // 半透明遮罩
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+    ctx.fillRect(0, 0, game.width, game.height);
+    
+    // 标题
+    ctx.fillStyle = '#ffd700';
+    ctx.font = 'bold 48px Microsoft YaHei';
+    ctx.textAlign = 'center';
+    ctx.fillText('🎉 通关成功！', game.width / 2, game.height / 2 - 80);
+    
+    // 副标题
+    ctx.fillStyle = '#fff';
+    ctx.font = '24px Microsoft YaHei';
+    ctx.fillText('恭喜击败BOSS，完成全部12波挑战！', game.width / 2, game.height / 2 - 30);
+    
+    // 统计
+    ctx.font = '20px Microsoft YaHei';
+    ctx.fillText('获得金币: ' + game.gold, game.width / 2, game.height / 2 + 30);
+    
+    // 返回大厅按钮（点击区域见 game.js 中 game.state === 'victory' 分支）
+    ctx.fillStyle = '#4a5568';
+    ctx.fillRect(game.width / 2 - 80, game.height / 2 + 100, 160, 50);
+    ctx.fillStyle = '#fff';
+    ctx.font = '20px Microsoft YaHei';
+    ctx.fillText('返回大厅', game.width / 2, game.height / 2 + 133);
 }

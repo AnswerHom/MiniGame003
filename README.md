@@ -12,7 +12,8 @@ MiniGame003/
 │   └── 需求文档_v2.32.0.md
 ├── tests/              # 单元测试目录
 │   ├── card-effects.test.js       # 卡牌效果单元测试（node tests/card-effects.test.js）
-│   └── card-data-integrity.test.js # 卡牌数据完整性测试（node tests/card-data-integrity.test.js）
+│   ├── card-data-integrity.test.js # 卡牌数据完整性测试（node tests/card-data-integrity.test.js）
+│   └── duplicate-function-check.test.js # 跨文件同名函数检测（node tests/duplicate-function-check.test.js）
 └── js/                 # JavaScript代码目录
     ├── main.js         # 入口脚本
     ├── game.js         # 游戏主逻辑
@@ -25,13 +26,18 @@ MiniGame003/
     │   ├── rogueMgr.js     # 肉鸽系统 (v2.6.0)
     │   └── cardEffectMgr.js # 卡牌效果管理 (v2.32.0) - 卡牌效果类型的唯一映射入口
     ├── scene/          # 场景目录
-    │   └── battle.js
+    │   └── battle.js       # 战斗场景（drawBattleArea / drawBattleDecorations）
     └── ui/             # UI组件目录
-        ├── ui.js
-        ├── lobby-ui.js
-        ├── battle-ui.js
-        └── battle-rogue-ui.js
+        ├── ui.js           # 菜单、抽卡结果、大地图、结束/胜利界面
+        ├── lobby-ui.js     # 大厅界面（drawLobby）
+        ├── battle-ui.js    # 战斗HUD（drawGameUI / drawJoystick / drawSkillBar / drawMiniMap）
+        └── battle-rogue-ui.js # 战斗肉鸽界面
 ```
+
+> ⚠️ 所有 js 都由 `index.html` 用 `<script>` 平铺加载，函数全部是全局的。
+> **同一函数名只能在全局出现一次**，否则后加载的会覆盖先加载的（先加载那份变成死代码）。
+> 改动前请跑 `node tests/duplicate-function-check.test.js`。
+
 
 ### 卡牌效果管理（js/mgr/cardEffectMgr.js）
 
@@ -79,6 +85,52 @@ v2.32.0 起，卡牌效果的映射关系统一收敛到 `CardEffectMgr`，`appl
 ### 「雷劫」卡效果类型无处理分支
 - 现象：赵灵儿「雷劫」卡 effect 为 `attack`，`applyToSkillEffects` 未登记该类型 → 卡牌完全无效
 - 修复：在 `applyToSkillEffects` 登记 `attack` → `damageBonus += value`（五雷咒本身是 attack 类型技能，映射到伤害加成）
+
+### 跨文件同名函数互相覆盖（6 组）
+- 现象：`index.html` 用 `<script>` 平铺加载 `js/` 下所有脚本，函数全是全局的。
+  同一函数名在多个文件各写一份时，**后加载的覆盖先加载的**，先加载那份变成死代码：
+  | 函数 | 重复文件 | 实际生效者 |
+  |------|---------|-----------|
+  | `drawBattleArea` | game.js / scene/battle.js | scene/battle.js（简化矩形版）→ 金色圆形战斗区消失，还把整块世界背景刷成不存在的 `COLORS.battle` |
+  | `drawBattleDecorations` | game.js / scene/battle.js | 同上 |
+  | `drawMiniMap` | game.js / ui/battle-ui.js | ui/battle-ui.js → 地图界面显示的是战斗小地图，区域名小地图失效 |
+  | `drawMenu` / `drawMap` | game.js / ui/ui.js | ui/ui.js |
+  | `drawLobby` | ui/lobby-ui.js / ui/ui.js | ui/ui.js → lobby-ui.js 整份成为死代码 |
+- 修复：每个函数只保留一份（保留后加载文件里的实现，删掉先加载的重复副本）；
+  `drawMenu`/`drawMap`/`drawLobby` 统一收敛到 `js/ui/`，`drawBattleArea`/`drawBattleDecorations` 收敛到 `js/scene/battle.js`
+- 新增回归测试：`tests/duplicate-function-check.test.js`（扫描全部 js 文件，列出重复定义的全局函数）
+
+### `drawVictory` 被重构误删，通关时直接报错
+- 现象：`e5f70a9` 重构把 `drawVictory` 从 game.js 删掉却没有迁移到任何文件，
+  但 `gameLoop` 的 `game.state === 'victory'` 分支仍在调用它 → 通关瞬间抛 `ReferenceError`，通关界面出不来
+- 修复：在 `js/ui/ui.js` 补回 `drawVictory()`（半透明遮罩 + 通关文案 + 返回大厅按钮）
+
+### 大厅按钮点击区与实际绘制位置不符
+- 现象：`js/ui/lobby-ui.js` 绘制的是「单抽 / 十连抽 / 100金币→10钻石 / 开始游戏」四个按钮，
+  但 `js/game.js` 的 `selectCharacter` 仍按旧版「抽卡 / 开始战斗」布局判断点击区：
+  - 十连抽按钮（绘制于 `width/2+40 ~ width/2+200`）几乎点不到
+  - 金币兑换按钮完全没有点击处理
+  - 「开始游戏」按钮（绘制于 `height-50 ~ height-15`）点击区却是 `height-80 ~ height-30`，下半部分无响应
+- 修复：按 `lobby-ui.js` 的实际绘制坐标重写 `selectCharacter` 的四个点击区，
+  并补上金币兑换逻辑（`gold -= 100; diamond += 10`）
+
+### 游戏结束界面缺少「返回大厅」按钮
+- 现象：`game.js` 的 `gameover` 分支判断点击 `height/2+100 ~ height/2+150` 返回大厅，
+  但 `drawGameOver` 只画了「点击屏幕重新开始」文字，没有该按钮 → 玩家点不到，只能刷新
+- 修复：`drawGameOver` 补画「返回大厅」按钮，与点击区对齐
+
+### 大地图入口（保留现状，待新需求确认）
+- 现状：`v2.9.0` 需求删除了大厅右下角**可见**的「大地图」按钮，
+  但 `selectCharacter` 里右下角的隐形点击区仍然保留，点击右下角仍可进入区域选择界面
+- 处理：本次**保留**该点击区。原因：区域解锁系统（`仙剑岛 → 锁妖塔 → 神木林`）
+  目前只能通过该入口进入，直接删除会让后两个区域彻底无法游玩
+- 待确认：后续需要新需求明确大地图入口方案（恢复可见按钮 / 换入口 / 彻底下线地图系统），
+  再统一调整，不要在无需求时擅自删除
+
+### 大地图界面小地图显示错误
+- 现象：`drawMap` 调用的是 `drawMiniMap()`，而 `drawMiniMap` 在 `js/ui/battle-ui.js` 中
+  是**战斗小地图**，导致区域选择界面右上角显示战斗小地图而非当前区域信息
+- 修复：区域小地图改名 `drawRegionMiniMap()`（`js/ui/ui.js`），与战斗小地图 `drawMiniMap()` 区分
 
 ## v2.32.0 更新 - 阿奴角色肉鸽卡牌设计
 
